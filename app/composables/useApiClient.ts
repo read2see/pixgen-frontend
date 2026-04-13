@@ -12,15 +12,22 @@ export interface ApiClient {
 export function useApiClient(): ApiClient {
   const config = useRuntimeConfig()
   const baseUrl = config.public.apiBaseUrl || ''
+  const requestHeaders = import.meta.server ? useRequestHeaders(['cookie']) : undefined
 
   const url = (path: string) => joinApiPath(baseUrl, path)
 
   return {
     fetch: <T>(path: string, options: ApiFetchOptions = {}) => {
+      const { headers, ...fetchOptions } = options
+
       return $fetch<T>(path, {
         baseURL: baseUrl,
         credentials: 'include',
-        ...options
+        ...fetchOptions,
+        headers: {
+          ...requestHeaders,
+          ...headers
+        }
       })
     },
     url,

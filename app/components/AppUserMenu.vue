@@ -1,6 +1,15 @@
 <script setup lang="ts">
-const { user, isAuthenticated } = useCurrentUser()
+const { user, isAuthenticated, logout } = useCurrentUser()
 const { accountNavigation } = useAppNavigation()
+
+const userMenuItems = computed(() => [
+  accountNavigation.value,
+  [{
+    label: 'Log out',
+    icon: 'i-lucide-log-out',
+    onSelect: logout
+  }]
+])
 </script>
 
 <template>
@@ -14,7 +23,7 @@ const { accountNavigation } = useAppNavigation()
       />
 
       <UDropdownMenu
-        :items="[accountNavigation]"
+        :items="userMenuItems"
         :content="{ align: 'end' }"
       >
         <UButton

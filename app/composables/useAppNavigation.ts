@@ -14,6 +14,7 @@ const primaryNav: AppNavItem[] = [
   { label: 'Explore', to: '/', icon: 'i-lucide-sparkles' },
   { label: 'Generate', to: '/dashboard/generate', icon: 'i-lucide-wand-sparkles', requiresAuth: true },
   { label: 'Images', to: '/dashboard/images', icon: 'i-lucide-images', requiresAuth: true },
+  { label: 'Create Post', to: '/dashboard/posts/create', icon: 'i-lucide-send', requiresAuth: true },
   { label: 'Jobs', to: '/dashboard/jobs', icon: 'i-lucide-list-checks', requiresAuth: true },
   { label: 'Moderator', to: '/moderator', icon: 'i-lucide-shield', requiresAuth: true, roles: ['MODERATOR', 'ADMIN'] },
   { label: 'Admin', to: '/admin', icon: 'i-lucide-lock-keyhole', requiresAuth: true, roles: ['ADMIN'] }

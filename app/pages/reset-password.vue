@@ -14,9 +14,28 @@ const authApi = useAuthApi()
 
 const token = computed(() => typeof route.query.token === 'string' ? route.query.token : '')
 const newPassword = ref('')
+const confirmPassword = ref('')
 const pending = ref(false)
 const error = ref('')
 const reset = ref(false)
+const fieldErrors = ref<Record<string, string>>({})
+
+function validateForm() {
+  const nextErrors: Record<string, string> = {
+    new_password: validatePassword(newPassword.value, 'New password'),
+    confirm_password: validatePassword(confirmPassword.value, 'Confirm password')
+  }
+
+  if (!nextErrors.confirm_password && newPassword.value !== confirmPassword.value) {
+    nextErrors.confirm_password = 'New password and confirmation must match.'
+  }
+
+  fieldErrors.value = Object.fromEntries(
+    Object.entries(nextErrors).filter(([, message]) => message)
+  )
+
+  return Object.keys(fieldErrors.value).length === 0
+}
 
 async function submit() {
   if (!token.value) {
@@ -24,16 +43,23 @@ async function submit() {
     return
   }
 
+  if (!validateForm()) {
+    error.value = 'Fix the highlighted fields before resetting your password.'
+    return
+  }
+
   pending.value = true
   error.value = ''
+  fieldErrors.value = {}
 
   try {
     await authApi.resetPassword({
       token: token.value,
-      newPassword: newPassword.value
+      new_password: newPassword.value
     })
     reset.value = true
   } catch (err) {
+    fieldErrors.value = getApiFieldErrors(err)
     error.value = getApiErrorMessage(err, 'Unable to reset your password.')
   } finally {
     pending.value = false
@@ -85,11 +111,29 @@ async function submit() {
       >
         <UFormField
           label="New password"
-          name="newPassword"
+          name="new_password"
+          :error="fieldErrors.new_password"
           required
         >
           <UInput
             v-model="newPassword"
+            type="password"
+            autocomplete="new-password"
+            minlength="8"
+            class="w-full"
+            :disabled="!token"
+            required
+          />
+        </UFormField>
+
+        <UFormField
+          label="Confirm new password"
+          name="confirm_password"
+          :error="fieldErrors.confirm_password"
+          required
+        >
+          <UInput
+            v-model="confirmPassword"
             type="password"
             autocomplete="new-password"
             minlength="8"
@@ -105,7 +149,7 @@ async function submit() {
           icon="i-lucide-key-round"
           block
           :loading="pending"
-          :disabled="!token"
+          :disabled="!token || pending"
         />
       </form>
 

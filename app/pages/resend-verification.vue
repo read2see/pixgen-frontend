@@ -15,15 +15,30 @@ const email = ref('')
 const pending = ref(false)
 const error = ref('')
 const sent = ref(false)
+const fieldErrors = ref<Record<string, string>>({})
+
+function validateForm() {
+  const emailError = validateEmail(email.value)
+  fieldErrors.value = emailError ? { email: emailError } : {}
+
+  return !emailError
+}
 
 async function submit() {
+  if (!validateForm()) {
+    error.value = 'Enter a valid email address before requesting verification.'
+    return
+  }
+
   pending.value = true
   error.value = ''
+  fieldErrors.value = {}
 
   try {
-    await authApi.sendVerification({ email: email.value })
+    await authApi.sendVerification({ email: email.value.trim() })
     sent.value = true
   } catch (err) {
+    fieldErrors.value = getApiFieldErrors(err)
     error.value = getApiErrorMessage(err, 'Unable to send a verification email.')
   } finally {
     pending.value = false
@@ -65,6 +80,7 @@ async function submit() {
         <UFormField
           label="Email"
           name="email"
+          :error="fieldErrors.email"
           required
         >
           <UInput
@@ -83,6 +99,7 @@ async function submit() {
           icon="i-lucide-send"
           block
           :loading="pending"
+          :disabled="pending"
         />
       </form>
 

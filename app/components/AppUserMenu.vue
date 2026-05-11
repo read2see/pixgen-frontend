@@ -1,6 +1,14 @@
 <script setup lang="ts">
 const { user, isAuthenticated, logout } = useCurrentUser()
 const { accountNavigation } = useAppNavigation()
+const { profileImageUrl } = useApiClient()
+const profileImageVersion = useState('profile-image-version', () => 0)
+
+const profileImageSrc = computed(() => {
+  const separator = profileImageUrl().includes('?') ? '&' : '?'
+
+  return `${profileImageUrl()}${separator}v=${profileImageVersion.value}`
+})
 
 const userMenuItems = computed(() => [
   accountNavigation.value,
@@ -29,9 +37,16 @@ const userMenuItems = computed(() => [
         <UButton
           color="neutral"
           variant="ghost"
-          :label="user.username"
           trailing-icon="i-lucide-chevron-down"
-        />
+        >
+          <UAvatar
+            :src="profileImageSrc"
+            :alt="user.username"
+            size="xs"
+            icon="i-lucide-user-round"
+          />
+          <span>{{ user.username }}</span>
+        </UButton>
       </UDropdownMenu>
     </template>
 

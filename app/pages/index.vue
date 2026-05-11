@@ -1,73 +1,154 @@
+<script setup lang="ts">
+import type { FeedSort } from '~/types/api'
+
+const sortOptions: { label: string, value: FeedSort }[] = [
+  { label: 'Newest first', value: 'createdAt,desc' },
+  { label: 'Oldest first', value: 'createdAt,asc' },
+  { label: 'Most discussed', value: 'commentCount,desc' }
+]
+
+const pageSize = 12
+const route = useRoute()
+const postsApi = usePostsApi()
+
+function normalizePage(value: unknown) {
+  const parsed = Number(value)
+
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 1
+}
+
+function normalizeSort(value: unknown): FeedSort {
+  return sortOptions.some(option => option.value === value) ? value as FeedSort : 'createdAt,desc'
+}
+
+const currentPage = computed({
+  get: () => normalizePage(route.query.page),
+  set: (page: number) => {
+    void navigateTo({
+      query: {
+        ...route.query,
+        page: page > 1 ? String(page) : undefined
+      }
+    })
+  }
+})
+
+const selectedSort = computed({
+  get: () => normalizeSort(route.query.sort),
+  set: (sort: FeedSort) => {
+    void navigateTo({
+      query: {
+        ...route.query,
+        sort,
+        page: undefined
+      }
+    })
+  }
+})
+
+const { data: feed, pending, error, refresh } = await useAsyncData(
+  'public-post-feed',
+  () => postsApi.feed({
+    page: currentPage.value - 1,
+    size: pageSize,
+    sort: selectedSort.value
+  }),
+  {
+    watch: [currentPage, selectedSort]
+  }
+)
+
+useSeoMeta({
+  title: 'Explore PixGen',
+  description: 'Browse public AI image posts from the PixGen community.',
+  ogTitle: 'Explore PixGen',
+  ogDescription: 'Browse public AI image posts from the PixGen community.'
+})
+</script>
+
 <template>
-  <div>
-    <UPageHero
-      headline="PixGen"
-      title="Pixel Slop Soup Generator"
-      description="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer posuere erat a ante venenatis dapibus."
-      :links="[{
-        label: 'Start generating',
-        to: '/dashboard/generate',
-        trailingIcon: 'i-lucide-arrow-right',
-        size: 'xl'
-      }, {
-        label: 'Browse feed',
-        to: '/',
-        icon: 'i-lucide-images',
-        size: 'xl',
-        color: 'neutral',
-        variant: 'subtle'
-      }]"
-    />
+  <UContainer class="py-10">
+    <UPageHeader
+      title="Explore PixGen"
+      description="Browse public generations, open posts, and join the conversation."
+    >
+      <template #links>
+        <UButton
+          to="/dashboard/generate"
+          label="Start generating"
+          icon="i-lucide-wand-sparkles"
+        />
+      </template>
+    </UPageHeader>
 
-    <UPageSection
-      id="features"
-      title="Another pixel slop generator"
-      description="Lorem ipsum dolor sit amet, consectetur adipiscing elit."
-      :features="[{
-        icon: 'i-lucide-cookie',
-        title: 'Lorem ipsum dolor',
-        description: 'Lorem ipsum dolor sit amet, consectetur adipiscing elit.'
-      }, {
-        icon: 'i-lucide-braces',
-        title: 'Sit amet consectetur',
-        description: 'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua.'
-      }, {
-        icon: 'i-lucide-route',
-        title: 'Adipiscing elit',
-        description: 'Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris.'
-      }, {
-        icon: 'i-lucide-panels-top-left',
-        title: 'Tempor incididunt',
-        description: 'Duis aute irure dolor in reprehenderit in voluptate velit esse.'
-      }, {
-        icon: 'i-lucide-palette',
-        title: 'Labore et dolore',
-        description: 'Excepteur sint occaecat cupidatat non proident sunt in culpa.'
-      }, {
-        icon: 'i-lucide-shield-check',
-        title: 'Magna aliqua',
-        description: 'Mollit anim id est laborum lorem ipsum dolor sit amet.'
-      }]"
-    />
+    <UPageSection class="pt-8">
+      <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p class="text-sm text-muted">
+          {{ feed ? `${feed.totalElements} public ${feed.totalElements === 1 ? 'post' : 'posts'}` : 'Loading public posts' }}
+        </p>
 
-    <UPageSection>
-      <UPageCTA
-        title="Ready for your next Slop"
-        description="Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua."
-        variant="subtle"
-        :links="[{
-          label: 'Create account',
-          to: '/register',
-          trailingIcon: 'i-lucide-arrow-right',
-          color: 'primary'
-        }, {
-          label: 'Log in',
-          to: '/login',
-          icon: 'i-lucide-log-in',
-          color: 'neutral',
-          variant: 'outline'
-        }]"
+        <UFormField
+          label="Sort posts"
+          name="sort"
+          class="sm:w-56"
+        >
+          <select
+            v-model="selectedSort"
+            class="w-full rounded-md border border-default bg-default px-3 py-2 text-sm text-highlighted outline-none focus:ring-2 focus:ring-primary"
+          >
+            <option
+              v-for="option in sortOptions"
+              :key="option.value"
+              :value="option.value"
+            >
+              {{ option.label }}
+            </option>
+          </select>
+        </UFormField>
+      </div>
+
+      <AppLoadingState
+        v-if="pending"
+        title="Loading feed"
+        description="Fetching public PixGen posts."
       />
+
+      <AppErrorState
+        v-else-if="error"
+        title="Unable to load feed"
+        :description="getApiErrorMessage(error, 'The public feed could not be loaded.')"
+        @retry="refresh"
+      />
+
+      <AppEmptyState
+        v-else-if="!feed || feed.empty"
+        icon="i-lucide-images"
+        title="No public posts yet"
+        description="Published PixGen posts will appear here once creators share them."
+      >
+        <UButton
+          to="/dashboard/generate"
+          label="Create the first post"
+          icon="i-lucide-wand-sparkles"
+        />
+      </AppEmptyState>
+
+      <template v-else>
+        <div class="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+          <PostCard
+            v-for="post in feed.content"
+            :key="post.id"
+            :post="post"
+          />
+        </div>
+
+        <AppPagination
+          v-if="feed.totalPages > 1"
+          v-model="currentPage"
+          :total="feed.totalElements"
+          :page-size="pageSize"
+        />
+      </template>
     </UPageSection>
-  </div>
+  </UContainer>
 </template>
